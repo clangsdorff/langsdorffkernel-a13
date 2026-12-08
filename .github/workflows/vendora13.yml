@@ -17,6 +17,7 @@ jobs:
         path: stock
     - name: Install tools
       run: |
+        sudo apt-get update
         sudo apt-get install -y attr zip unzip autoconf automake libtool pkg-config liblz4-dev uuid-dev zlib1g-dev
         git clone --depth 1 -b v1.9.4 https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git /tmp/erofs-src
         (cd /tmp/erofs-src && ./autogen.sh && ./configure --prefix="$HOME/erofs-utils" && make -j$(nproc) && make install)
