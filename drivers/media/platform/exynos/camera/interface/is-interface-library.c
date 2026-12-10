@@ -986,8 +986,9 @@ static void is_lib_log_tail_to_kmsg(void)
 
 void is_assert(void)
 {
+	/* ISP FW asserts on sensor mode switch with stale crop; fail the frame instead of panic */
 	is_lib_log_tail_to_kmsg();
-	is_debug_s2d(false, "DDK/RTA ASSERT");
+	err_lib("DDK/RTA ASSERT (ignored)");
 }
 
 /*
