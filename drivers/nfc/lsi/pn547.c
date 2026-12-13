@@ -1512,6 +1512,7 @@ long pn547_dev_ioctl(struct file *filp,
 	p61_access_lock(pn547_dev);
 	switch (cmd) {
 	case PN547_SET_PWR:
+	case _IOW(PN547_MAGIC, 0x01, uint32_t):
 		ret = pn547_set_pwr(pn547_dev, arg);
 		break;
 
@@ -1549,6 +1550,7 @@ long pn547_dev_ioctl(struct file *filp,
 #else
 	switch (cmd) {
 	case PN547_SET_PWR:
+	case _IOW(PN547_MAGIC, 0x01, uint32_t):
 		if (arg == 2) {
 			/* power on with firmware download (requires hw reset)
 			 */
