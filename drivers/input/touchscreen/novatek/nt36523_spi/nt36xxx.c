@@ -2411,7 +2411,8 @@ static void nvt_ts_prox_lp_work(struct work_struct *work)
 
 	mutex_lock(&ts->lock);
 	ts->prox_lp_hold = false;
-	if (ts->hover_event != ts->prox_reported) {
+	if (ts->power_status == LP_MODE_STATUS && ts->ear_detect_mode &&
+			ts->hover_event != ts->prox_reported) {
 		input_info(true, &ts->client->dev, "%s: release held status %d\n",
 				__func__, ts->hover_event);
 		nvt_ts_prox_input(ts, ts->hover_event);
