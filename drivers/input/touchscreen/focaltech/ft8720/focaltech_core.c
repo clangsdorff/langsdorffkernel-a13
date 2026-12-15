@@ -2725,7 +2725,9 @@ int fts_ts_suspend(struct device *dev)
 		fts_ctrl_lcd_reset_regulator(ts_data, true);
 		fts_ctrl_lcd_regulators(ts_data, true);
 		fts_gesture_suspend(ts_data);
- 		if (ts_data->proximity_mode == 3 || (!(ts_data->gesture_mode) && ts_data->proximity_mode == 1)) {
+		/* aosp never sends prox_lp_scan_mode, keep lp prox scan running */
+		if (!ts_data->pdata->prox_lp_scan_enabled &&
+				(ts_data->proximity_mode == 3 || (!(ts_data->gesture_mode) && ts_data->proximity_mode == 1))) {
 			ret = fts_write_reg(FTS_REG_POWER_MODE, FTS_REG_POWER_MODE_SCAN_OFF);
 			if (ret < 0)
 				FTS_ERROR("failed to lp scan off, ret=%d", ret);
