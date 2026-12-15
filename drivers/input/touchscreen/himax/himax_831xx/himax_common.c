@@ -1082,6 +1082,7 @@ static void himax_prox_lp_work(struct work_struct *work)
 	if (ts->prox_lp_stage == 0) {
 		mutex_lock(&ts->device_lock);
 		if (ts->suspended && atomic_read(&ts->suspend_mode) == HIMAX_STATE_PROX_LPM &&
+				ts->ear_detect_mode &&
 				(ts->prox_lp_scan_mode_enabled || ts->pdata->prox_lp_scan_enabled) &&
 				g_core_fp._proximity_sleep_out)
 			g_core_fp._proximity_sleep_out();
@@ -1094,7 +1095,8 @@ static void himax_prox_lp_work(struct work_struct *work)
 
 	disable_irq(ts->hx_irq);
 	ts->prox_lp_hold = false;
-	if (ts->ear_detect_val >= 0 && ts->ear_detect_val != ts->prox_reported) {
+	if (ts->suspended && ts->ear_detect_mode &&
+			ts->ear_detect_val >= 0 && ts->ear_detect_val != ts->prox_reported) {
 		input_info(true, ts->dev, "%s: release held state %d\n", __func__, ts->ear_detect_val);
 		himax_prox_report(ts, ts->ear_detect_val);
 	}
@@ -1627,7 +1629,7 @@ static int himax_ts_work_status(struct himax_ts_data *ts)
 	}
 
 #ifdef HX_SMART_WAKEUP
-	if (atomic_read(&ts->suspend_mode) && (!FAKE_POWER_KEY_SEND)
+	if (atomic_read(&ts->suspend_mode) == HIMAX_STATE_LPM && (!FAKE_POWER_KEY_SEND)
 		&& (ts->SMWP_enable) && (!hx_touch_data->diag_cmd)) {
 		if (g_ts_dbg)
 			input_info(true, ts->dev,
@@ -1638,7 +1640,7 @@ static int himax_ts_work_status(struct himax_ts_data *ts)
 
 #endif
 #ifdef HX_TOUCH_PROXIMITY
-	if (ts->ear_detect_mode && ts->suspended) {
+	if (atomic_read(&ts->suspend_mode) == HIMAX_STATE_PROX_LPM) {
 		if (g_ts_dbg)
 			input_info(true, ts->dev,
 				"%s %s:Now is PROXIMITY! \n", HIMAX_LOG_TAG,
@@ -3354,7 +3356,9 @@ int himax_chip_common_init(void)
 
 	INIT_DELAYED_WORK(&ts->work_print_info, himax_print_info_work);
 	INIT_DELAYED_WORK(&ts->work_read_info, himax_read_info_work);
+#ifndef HX_ZERO_FLASH
 	schedule_work(&ts->work_read_info.work);
+#endif
 
 	g_hx_chip_inited = true;
 	return 0;

@@ -3447,6 +3447,7 @@ void himax_mcu_0f_operation(struct work_struct *work)
 		g_f_0f_updat = 1;
 	}
 
+	mutex_lock(&private_ts->device_lock);
 	himax_int_enable(0);
 
 	g_core_fp.fp_firmware_update_0f((unsigned char *) fw_entry->data, (int)fw_entry->size);
@@ -3471,8 +3472,10 @@ void himax_mcu_0f_operation(struct work_struct *work)
 	/*msleep (10);*/
 	I("%s:End\n", __func__);
 	himax_int_enable(1);
+	mutex_unlock(&private_ts->device_lock);
 
 	g_f_0f_updat = 0;
+	schedule_work(&private_ts->work_read_info.work);
 err_out:
 	release_firmware(fw_entry);
 END:

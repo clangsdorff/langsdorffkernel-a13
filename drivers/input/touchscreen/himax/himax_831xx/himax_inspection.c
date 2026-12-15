@@ -5024,18 +5024,24 @@ static void aot_enable(void *dev_data)
 	case 0:
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 		I("%s: Unset AOT Mode\n", __func__);
+		mutex_lock(&ts->device_lock);
 		ts->gesture_cust_en[0] = 0;
 		ts->SMWP_enable = 0;
 		ts->aot_enabled = 0;
-		g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, ts->suspended);
+		if (!ts->suspended)
+			g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, ts->suspended);
+		mutex_unlock(&ts->device_lock);
 		break;
 	case 1:
 		sec->cmd_state = SEC_CMD_STATUS_OK;
 		I("%s: Set AOT Mode\n", __func__);
+		mutex_lock(&ts->device_lock);
 		ts->gesture_cust_en[0] = 1;
 		ts->SMWP_enable = 1;
 		ts->aot_enabled = 1;
-		g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, ts->suspended);
+		if (!ts->suspended)
+			g_core_fp.fp_set_SMWP_enable(ts->SMWP_enable, ts->suspended);
+		mutex_unlock(&ts->device_lock);
 		break;
 	default:
 		sec->cmd_state = SEC_CMD_STATUS_FAIL;
@@ -5087,11 +5093,10 @@ void psensor_enable(struct himax_ts_data *data, unsigned int mode)
 		tmp_addr[2] = 0x00;
 		tmp_addr[1] = 0x7f;
 		tmp_addr[0] = 0x20;
-		/* insensitive call mode loses the ear once the panel sleeps, use the normal mode value */
-		tmp_data[3] = 0xA3;
-		tmp_data[2] = 0x3A;
-		tmp_data[1] = 0xA3;
-		tmp_data[0] = 0x3A;
+		tmp_data[3] = 0xA1;
+		tmp_data[2] = 0x1A;
+		tmp_data[1] = 0xA1;
+		tmp_data[0] = 0x1A;
 		g_core_fp.fp_register_write(tmp_addr, 4, tmp_data, 0);
 		break;
 	case 3:
