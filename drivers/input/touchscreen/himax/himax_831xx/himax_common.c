@@ -1082,8 +1082,7 @@ static void himax_prox_lp_work(struct work_struct *work)
 	if (ts->prox_lp_stage == 0) {
 		mutex_lock(&ts->device_lock);
 		if (ts->suspended && atomic_read(&ts->suspend_mode) == HIMAX_STATE_PROX_LPM &&
-				ts->ear_detect_mode &&
-				(ts->prox_lp_scan_mode_enabled || ts->pdata->prox_lp_scan_enabled) &&
+				ts->ear_detect_mode && ts->prox_lp_scan_mode_enabled &&
 				g_core_fp._proximity_sleep_out)
 			g_core_fp._proximity_sleep_out();
 		mutex_unlock(&ts->device_lock);
@@ -1766,6 +1765,10 @@ static int himax_checksum_cal(struct himax_ts_data *ts, uint8_t *buf, int ts_pat
 
 	if (check_sum_cal % 0x100 != 0) {
 		I("[HIMAX TP MSG] point data_checksum not match : check_sum_cal: 0x%02X\n", check_sum_cal);
+#if defined(HX_TOUCH_PROXIMITY)
+		if (ts_path == HX_REPORT_PROXIMITY)
+			I("%s: prox lpm packet %*ph\n", __func__, 32, buf);
+#endif
 		ret_val = HX_CHKSUM_FAIL;
 	} else if (zero_cnt == length) {
 		if (ts->use_irq)
@@ -3950,8 +3953,7 @@ int himax_chip_common_late_suspend(struct himax_ts_data *ts)
 		himax_set_cover_mode(ts, ts->cover_closed);
 
 	if (atomic_read(&ts->suspend_mode) == HIMAX_STATE_PROX_LPM) {
-		/* aosp never sends prox_lp_scan_mode, without sleep out the slept tddi keeps reporting near */
-		if (ts->prox_lp_scan_mode_enabled || ts->pdata->prox_lp_scan_enabled)
+		if (ts->prox_lp_scan_mode_enabled)
 			g_core_fp._proximity_sleep_out();
 	}
 
