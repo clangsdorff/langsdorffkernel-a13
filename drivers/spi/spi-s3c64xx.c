@@ -1524,14 +1524,15 @@ static inline struct s3c64xx_spi_port_config *s3c64xx_spi_get_port_config(
 			 platform_get_device_id(pdev)->driver_data;
 }
 
-/*#if defined(CONFIG_CPU_IDLE)
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 static int s3c64xx_spi_notifier(struct notifier_block *self,
 				unsigned long cmd, void *v)
 {
 	struct s3c64xx_spi_info *sci;
 
 	switch (cmd) {
-	case LPA_EXIT:
+	/* 5.10 cpupm reports the 4.19 LPA system idle exit as SICD_EXIT */
+	case SICD_EXIT:
 		list_for_each_entry(sci, &drvdata_list, node)
 			sci->need_hw_init = 1;
 		break;
@@ -1543,7 +1544,7 @@ static int s3c64xx_spi_notifier(struct notifier_block *self,
 static struct notifier_block s3c64xx_spi_notifier_block = {
 	.notifier_call = s3c64xx_spi_notifier,
 };
-#endif *//* CONFIG_CPU_IDLE */
+#endif
 
 static int s3c64xx_spi_probe(struct platform_device *pdev)
 {
@@ -2265,7 +2266,15 @@ static struct platform_driver s3c64xx_spi_driver = {
 	.id_table = s3c64xx_spi_driver_ids,
 };
 
-module_platform_driver(s3c64xx_spi_driver);
+/* cpupm has no notifier unregister, so the module stays loaded once registered */
+static int __init s3c64xx_spi_init(void)
+{
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
+	exynos_cpupm_notifier_register(&s3c64xx_spi_notifier_block);
+#endif
+	return platform_driver_register(&s3c64xx_spi_driver);
+}
+module_init(s3c64xx_spi_init);
 
 MODULE_ALIAS("platform:s3c64xx-spi");
 MODULE_AUTHOR("Jaswinder Singh <jassi.brar@samsung.com>");
