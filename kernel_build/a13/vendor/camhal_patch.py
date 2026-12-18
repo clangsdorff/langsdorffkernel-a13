@@ -9,7 +9,7 @@ import hashlib
 import struct
 import sys
 
-SHA256 = '25dcd8e8b215d600c62922e9326a8177952e9b6fdbb16fd4737976f7ded7bb94'
+SHA256 = '34145ba9606a9ca7ebba0ed58e5a7e5201fafb467a037d87a8b034f9b8f34f16'
 
 HI1336 = 0xf2a90
 HI556 = 0xf26c0
@@ -99,7 +99,7 @@ TABLES = [
 src, dst = sys.argv[1], sys.argv[2]
 d = bytearray(open(src, 'rb').read())
 if hashlib.sha256(d).hexdigest() != SHA256:
-    sys.exit('%s: not the A145FXXSEDZF2 libexynoscamera3.so' % src)
+    sys.exit('%s: not the A145FXXSGDZK1 libexynoscamera3.so' % src)
 for off, old, new in PATCHES:
     cur = struct.unpack_from('<I', d, off)[0]
     if cur != old:
