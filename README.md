@@ -70,4 +70,4 @@
 
 **Device & Notes**
 - Device: A135F (Exynos 850)
-- Vendor: A145FXXSEDZF2
+- Vendor: A145FXXSGDZK1

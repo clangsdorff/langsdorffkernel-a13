@@ -28,7 +28,7 @@ RANGE = (0x4a78, (9.0, 1.0), (1.0, 1.0))
 src, dst = sys.argv[1], sys.argv[2]
 d = bytearray(open(src, 'rb').read())
 if hashlib.sha256(d).hexdigest() != SHA256:
-    sys.exit('%s: not the A145FXXSEDZF2 sensors.inputvirtual.so' % src)
+    sys.exit('%s: not the A145FXXSGDZK1 sensors.inputvirtual.so' % src)
 for off, old, new in PATCHES:
     cur = struct.unpack_from('<I', d, off)[0]
     if cur != old:

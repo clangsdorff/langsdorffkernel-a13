@@ -34,7 +34,7 @@ src14, src13, dst = sys.argv[1:4]
 d = bytearray(open(src14, 'rb').read())
 a13 = open(src13, 'rb').read()
 if hashlib.sha256(d).hexdigest() != A14_SHA256:
-    sys.exit('%s: not the A145FXXSEDZF2 libsec2lsi_conversion.so' % src14)
+    sys.exit('%s: not the A145FXXSGDZK1 libsec2lsi_conversion.so' % src14)
 if hashlib.sha256(a13).hexdigest() != A13_SHA256:
     sys.exit('%s: not the A13 stock libsec2lsi_conversion.so' % src13)
 
