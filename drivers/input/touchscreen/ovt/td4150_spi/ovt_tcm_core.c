@@ -3351,6 +3351,7 @@ mode_restore:
 exit:
 	tcm_hcd->early_resume_cnt = 0;
 	tcm_hcd->prox_lp_scan_cnt = 0;
+	touch_prox_assist_reset();
 	mutex_unlock(&tcm_hcd->mode_change_mutex);
 
 	return retval;

@@ -36,7 +36,10 @@
 
 #include <linux/input/mt.h>
 #include <linux/interrupt.h>
+#include <linux/sec_prox_assist.h>
 #include "ovt_tcm_core.h"
+
+#define OVT_PROX_NEAR	3
 
 #define TYPE_B_PROTOCOL
 
@@ -147,6 +150,10 @@ struct touch_hcd {
 	struct mutex report_mutex;
 	struct input_dev *input_dev;
 	struct input_dev *input_dev_proximity;
+	struct notifier_block prox_tilt_nb;
+	struct work_struct work_prox_tilt;
+	bool prox_tilt_armed;
+	bool prox_assist_far;
 	struct touch_data touch_data;
 	struct input_params input_params;
 	struct ovt_tcm_buffer out;
@@ -164,6 +171,69 @@ void touch_reset_proximity(void)
 
 	touch_hcd->touch_data.fd_data = UINT_MAX;
 	touch_hcd->input_dev_proximity->absinfo[ABS_MT_CUSTOM].value = -1;
+	touch_prox_assist_reset();
+}
+
+/* the ic reports near and a debug value only, ask the sensorhub for a tilt while it sees near */
+static void touch_prox_tilt_track(int data)
+{
+	bool near = data == OVT_PROX_NEAR;
+
+	if (near == touch_hcd->prox_tilt_armed)
+		return;
+
+	touch_hcd->prox_tilt_armed = near;
+	sec_prox_tilt_request(near);
+}
+
+void touch_prox_assist_reset(void)
+{
+	if (!touch_hcd)
+		return;
+
+	mutex_lock(&touch_hcd->report_mutex);
+	touch_hcd->prox_assist_far = false;
+	if (touch_hcd->prox_tilt_armed) {
+		touch_hcd->prox_tilt_armed = false;
+		sec_prox_tilt_request(false);
+	}
+	mutex_unlock(&touch_hcd->report_mutex);
+}
+
+static void touch_prox_tilt_work(struct work_struct *work)
+{
+	struct ovt_tcm_hcd *tcm_hcd;
+	bool released = false;
+
+	if (!touch_hcd)
+		return;
+
+	tcm_hcd = touch_hcd->tcm_hcd;
+
+	mutex_lock(&touch_hcd->report_mutex);
+	if (tcm_hcd->lp_state == LP_MODE && tcm_hcd->ear_detect_enable &&
+			!touch_hcd->prox_assist_far) {
+		touch_hcd->prox_assist_far = true;
+		touch_hcd->prox_tilt_armed = false;
+		released = true;
+		tcm_hcd->hover_event = 0;
+		input_info(true, tcm_hcd->pdev->dev.parent, "%s: release near\n", __func__);
+		input_report_abs(touch_hcd->input_dev_proximity, ABS_MT_CUSTOM, 0);
+		input_sync(touch_hcd->input_dev_proximity);
+		touch_hcd->touch_data.fd_data = 0;
+	}
+	mutex_unlock(&touch_hcd->report_mutex);
+
+	if (released)
+		sec_prox_tilt_request(false);
+}
+
+static int touch_prox_tilt_cb(struct notifier_block *nb, unsigned long action, void *data)
+{
+	if (touch_hcd && touch_hcd->prox_tilt_armed)
+		schedule_work(&touch_hcd->work_prox_tilt);
+
+	return NOTIFY_OK;
 }
 
 /**
@@ -662,8 +732,12 @@ static int touch_parse_report(void)
 			// for debug have to check it!
 //			input_info(false, tcm_hcd->pdev->dev.parent, "%s: show all hover %d\n", __func__, data);
 			if (tcm_hcd->hw_if->bdata->support_ear_detect) {
-				if (touch_data->fd_data != data) {
+				/* a tilt or double tap already released the screen, the lp codes would turn it off again */
+				if (touch_data->fd_data != data &&
+						!(tcm_hcd->lp_state == LP_MODE && touch_hcd->prox_assist_far)) {
 					input_info(true, tcm_hcd->pdev->dev.parent, "%s: hover %d\n", __func__, data);
+					if (tcm_hcd->lp_state == LP_MODE && data != 15)
+						touch_prox_tilt_track(data);
 					//handle debug value 15
 					if(data != 15)
 						tcm_hcd->hover_event = data;
@@ -763,6 +837,8 @@ static void touch_report(void)
 		input_sync(touch_hcd->input_dev);
 		input_report_key(touch_hcd->input_dev, KEY_WAKEUP, 0);
 		input_sync(touch_hcd->input_dev);
+		if (tcm_hcd->ear_detect_enable)
+			schedule_work(&touch_hcd->work_prox_tilt);
 	} else if (touch_data->gesture_id == GESTURE_SEC_SWIPE_UP &&
 		tcm_hcd->lp_state == LP_MODE && tcm_hcd->ovt_tcm_gesture_type.swipeup) {
 		input_err(true, tcm_hcd->pdev->dev.parent, "GESTURE_SEC_SWIPE_UP\n");
@@ -1282,6 +1358,8 @@ int touch_init(struct ovt_tcm_hcd *tcm_hcd)
 	touch_hcd->tcm_hcd = tcm_hcd;
 
 	mutex_init(&touch_hcd->report_mutex);
+	INIT_WORK(&touch_hcd->work_prox_tilt, touch_prox_tilt_work);
+	touch_hcd->prox_tilt_nb.notifier_call = touch_prox_tilt_cb;
 
 	INIT_BUFFER(touch_hcd->out, false);
 	INIT_BUFFER(touch_hcd->resp, false);
@@ -1304,6 +1382,7 @@ int touch_init(struct ovt_tcm_hcd *tcm_hcd)
 	else
 		input_info(true, tcm_hcd->pdev->dev.parent, "enable edge reject\n");
 #endif
+	sec_prox_tilt_register_listener(&touch_hcd->prox_tilt_nb);
 	return 0;
 
 err_set_input_reporting:
@@ -1325,6 +1404,11 @@ int touch_remove(struct ovt_tcm_hcd *tcm_hcd)
 		goto exit;
 
 	tcm_hcd->report_touch = NULL;
+
+	sec_prox_tilt_unregister_listener(&touch_hcd->prox_tilt_nb);
+	cancel_work_sync(&touch_hcd->work_prox_tilt);
+	if (touch_hcd->prox_tilt_armed)
+		sec_prox_tilt_request(false);
 
 	if (touch_hcd->input_dev)
 		input_unregister_device(touch_hcd->input_dev);
