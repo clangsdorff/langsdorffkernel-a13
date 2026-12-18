@@ -32,6 +32,7 @@
 #include "../vendor/shub_vendor.h"
 #include "../others/shub_motor_callback.h"
 #include "../others/shub_panel.h"
+#include "../others/shub_prox_assist.h"
 #include "../debug/shub_dump.h"
 #include "../factory/shub_factory.h"
 #include "../sensor/light.h"
@@ -625,6 +626,7 @@ int shub_probe(struct platform_device *pdev)
 	}
 
 	init_shub_panel();
+	init_shub_prox_assist();
 #if IS_ENABLED(CONFIG_SEC_PANEL_NOTIFIER_V2) && IS_ENABLED(CONFIG_SHUB_PANEL_NOTIFY)
 	init_shub_panel_callback();
 #endif
@@ -675,6 +677,7 @@ void shub_shutdown(struct platform_device *pdev)
 
 	sensorhub_shutdown();
 	remove_shub_panel();
+	remove_shub_prox_assist();
 #if IS_ENABLED(CONFIG_SEC_PANEL_NOTIFIER_V2) && IS_ENABLED(CONFIG_SHUB_PANEL_NOTIFY)
 	remove_shub_panel_callback();
 #endif

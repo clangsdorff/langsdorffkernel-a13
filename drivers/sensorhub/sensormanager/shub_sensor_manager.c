@@ -27,6 +27,7 @@
 #include "../vendor/shub_vendor.h"
 #include "shub_sensor_type.h"
 #include "../sensor/sensor.h"
+#include "../others/shub_prox_assist.h"
 
 #include <linux/delay.h>
 #include <linux/kernel.h>
@@ -523,6 +524,7 @@ int parsing_bypass_data(char *dataframe, int *index, int frame_len)
 		}
 		EXECUTE_FUNC(sensor, sensor->funcs->report_event);
 		shub_report_sensordata(type, event->timestamp, event->value, sensor->report_event_size);
+		shub_prox_assist_event(type);
 #ifdef CONFIG_SHUB_DEBUG
 		shub_system_check_lock();
 		if (is_system_checking())
