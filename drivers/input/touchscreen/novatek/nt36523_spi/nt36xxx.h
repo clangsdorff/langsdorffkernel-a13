@@ -527,8 +527,12 @@ typedef enum {
 
 #define CMD_RESULT_WORD_LEN	10
 
+#ifndef MIN
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
+#endif
+#ifndef MAX
 #define MAX(a, b) (((a) > (b)) ? (a) : (b))
+#endif
 
 
 /* function bit combination code */
