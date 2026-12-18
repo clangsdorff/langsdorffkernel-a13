@@ -38,6 +38,7 @@
 #include <linux/regulator/consumer.h>
 #include <linux/kallsyms.h>
 #include <linux/version.h>
+#include <linux/sec_prox_assist.h>
 
 #if IS_ENABLED(CONFIG_OF)
 #include <linux/of_gpio.h>
@@ -590,6 +591,10 @@ struct himax_ts_data {
 	bool prox_lp_hold;
 	int prox_lp_stage;
 	struct delayed_work work_prox_lp;
+	struct notifier_block prox_tilt_nb;
+	struct work_struct work_prox_tilt;
+	bool prox_no_touch;
+	bool prox_assist_far;
 	u8 *lpwg_dump_buf;
 	u16 lpwg_dump_buf_idx;
 	u16 lpwg_dump_buf_size;
