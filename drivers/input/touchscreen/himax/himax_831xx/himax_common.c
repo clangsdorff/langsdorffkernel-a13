@@ -1062,6 +1062,25 @@ static void gest_pt_log_coordinate(int rx, int tx)
 #define HX_PROX_LP_SLEEP_OUT_MS	300
 #define HX_PROX_LP_HOLD_MS	400
 
+static void himax_prox_emit(struct himax_ts_data *ts, int val)
+{
+	ts->prox_reported = val;
+	input_report_abs(ts->input_dev_proximity, ABS_MT_CUSTOM, val);
+	input_sync(ts->input_dev_proximity);
+}
+
+/* the lp scan has no far state, ask the sensorhub for a tilt while the ic only sees no touch */
+static void himax_prox_tilt_track(struct himax_ts_data *ts, int val)
+{
+	bool no_touch = val == SEC_PROX_NO_TOUCH;
+
+	if (no_touch == ts->prox_no_touch)
+		return;
+
+	ts->prox_no_touch = no_touch;
+	sec_prox_tilt_request(no_touch);
+}
+
 static void himax_prox_report(struct himax_ts_data *ts, int val)
 {
 	/* the tddi reports far while the panel enters sleep, hold it until the lp scan settles */
@@ -1070,9 +1089,14 @@ static void himax_prox_report(struct himax_ts_data *ts, int val)
 		return;
 	}
 
-	ts->prox_reported = val;
-	input_report_abs(ts->input_dev_proximity, ABS_MT_CUSTOM, val);
-	input_sync(ts->input_dev_proximity);
+	if (ts->suspended) {
+		/* a tilt or double tap already released the screen, the lp codes would turn it off again */
+		if (ts->prox_assist_far)
+			return;
+		himax_prox_tilt_track(ts, val);
+	}
+
+	himax_prox_emit(ts, val);
 }
 
 static void himax_prox_lp_work(struct work_struct *work)
@@ -1113,6 +1137,43 @@ static void himax_prox_lp_stop(struct himax_ts_data *ts)
 {
 	cancel_delayed_work_sync(&ts->work_prox_lp);
 	ts->prox_lp_hold = false;
+
+	cancel_work_sync(&ts->work_prox_tilt);
+	ts->prox_assist_far = false;
+	if (ts->prox_no_touch) {
+		ts->prox_no_touch = false;
+		sec_prox_tilt_request(false);
+	}
+}
+
+static void himax_prox_tilt_work(struct work_struct *work)
+{
+	struct himax_ts_data *ts = container_of(work, struct himax_ts_data, work_prox_tilt);
+	bool released = false;
+
+	mutex_lock(&ts->device_lock);
+	if (ts->suspended && ts->ear_detect_mode && !ts->prox_assist_far) {
+		ts->prox_assist_far = true;
+		ts->prox_no_touch = false;
+		released = true;
+		__pm_wakeup_event(ts->ts_SMWP_wake_lock, TS_WAKE_LOCK_TIMEOUT);
+		input_info(true, ts->dev, "%s: release no touch\n", __func__);
+		himax_prox_emit(ts, 0);
+	}
+	mutex_unlock(&ts->device_lock);
+
+	if (released)
+		sec_prox_tilt_request(false);
+}
+
+static int himax_prox_tilt_cb(struct notifier_block *nb, unsigned long action, void *data)
+{
+	struct himax_ts_data *ts = container_of(nb, struct himax_ts_data, prox_tilt_nb);
+
+	if (ts->suspended && ts->ear_detect_mode && ts->prox_no_touch)
+		schedule_work(&ts->work_prox_tilt);
+
+	return NOTIFY_OK;
 }
 #endif
 
@@ -1270,6 +1331,10 @@ static void himax_wake_event_report(void)
 		input_report_key(private_ts->input_dev, KEY_WAKEUP, 0);
 		input_sync(private_ts->input_dev);
 		FAKE_POWER_KEY_SEND = true;
+#ifdef HX_TOUCH_PROXIMITY
+		if (private_ts->ear_detect_mode && private_ts->suspended)
+			schedule_work(&private_ts->work_prox_tilt);
+#endif
 #ifdef HX_GESTURE_TRACK
 		I("gest_start_x= %d, gest_start_y= %d, gest_end_x= %d, gest_end_y= %d\n", gest_start_x, gest_start_y,
 		  gest_end_x, gest_end_y);
@@ -3298,6 +3363,10 @@ int himax_chip_common_init(void)
 	ts->prox_lp_scan_mode_enabled = false;
 	ts->prox_reported = -1;
 	INIT_DELAYED_WORK(&ts->work_prox_lp, himax_prox_lp_work);
+	INIT_WORK(&ts->work_prox_tilt, himax_prox_tilt_work);
+	ts->prox_tilt_nb.notifier_call = himax_prox_tilt_cb;
+	ts->prox_no_touch = false;
+	ts->prox_assist_far = false;
 #endif
 
 #ifdef HX_SMART_WAKEUP
@@ -3363,6 +3432,9 @@ int himax_chip_common_init(void)
 	schedule_work(&ts->work_read_info.work);
 #endif
 
+#ifdef HX_TOUCH_PROXIMITY
+	sec_prox_tilt_register_listener(&ts->prox_tilt_nb);
+#endif
 	g_hx_chip_inited = true;
 	return 0;
 
@@ -3460,7 +3532,11 @@ void himax_chip_common_deinit(void)
 	cancel_delayed_work_sync(&ts->work_read_info);
 	cancel_delayed_work_sync(&ts->work_print_info);
 #ifdef HX_TOUCH_PROXIMITY
+	sec_prox_tilt_unregister_listener(&ts->prox_tilt_nb);
 	cancel_delayed_work_sync(&ts->work_prox_lp);
+	cancel_work_sync(&ts->work_prox_tilt);
+	if (ts->prox_no_touch)
+		sec_prox_tilt_request(false);
 #endif
 
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_HIMAX_DEBUG)
