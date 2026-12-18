@@ -34,6 +34,13 @@ config INPUT_SEC_NOTIFIER
 	help
 	  Say Y here if you need to use input notifier.
 
+config SEC_PROX_ASSIST
+	bool "sec proximity tilt assist"
+	help
+	  Lets the touch ear detect release a no touch state when the
+	  sensorhub reports a tilt, so the screen turns back on after the
+	  phone leaves the ear on devices without a proximity sensor.
+
 config TOUCHSCREEN_DUAL_FOLDABLE
 	tristate "Dual TSP IC for Foldable"
 	help
