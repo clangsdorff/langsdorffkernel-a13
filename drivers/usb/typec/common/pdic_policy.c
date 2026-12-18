@@ -1973,7 +1973,8 @@ static int pdic_policy_usbpd_sbu_test_read(void *data)
 	struct pp_ic_data *ic_data = pp_data->ic_data;
 	int ret = 0;
 
-	if (!ic_data) {
+	if (!ic_data || !ic_data->p_ops ||
+			!ic_data->p_ops->usbpd_sbu_test_read) {
 		ret = -ENOENT;
 		goto err;
 	}
@@ -1989,7 +1990,8 @@ static void pdic_policy_cc_control_command(void *data, int is_off)
 	struct pdic_policy *pp_data = data;
 	struct pp_ic_data *ic_data = pp_data->ic_data;
 
-	if (!ic_data)
+	if (!ic_data || !ic_data->p_ops ||
+			!ic_data->p_ops->cc_control_command)
 		goto err;
 
 	ic_data->p_ops->cc_control_command(ic_data->drv_data, is_off);
