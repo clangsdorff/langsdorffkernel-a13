@@ -1346,6 +1346,10 @@ void nvt_ts_wakeup_gesture_report(uint8_t *data)
 		input_sync(ts->input_dev);
 		input_report_key(ts->input_dev, keycode, 0);
 		input_sync(ts->input_dev);
+#if PROXIMITY_FUNCTION
+		if (ts->ear_detect_mode)
+			schedule_work(&ts->work_prox_tilt);
+#endif
 	}
 }
 #endif
@@ -2398,6 +2402,18 @@ static void nvt_ts_prox_input(struct nvt_ts_data *ts, u8 status)
 	input_sync(ts->input_dev_proximity);
 }
 
+/* the lp scan has no far state, ask the sensorhub for a tilt while the ic reports near */
+static void nvt_ts_prox_tilt_track(struct nvt_ts_data *ts, u8 status)
+{
+	bool near = status != 0;
+
+	if (near == ts->prox_tilt_armed)
+		return;
+
+	ts->prox_tilt_armed = near;
+	sec_prox_tilt_request(near);
+}
+
 static void nvt_ts_prox_lp_work(struct work_struct *work)
 {
 	struct nvt_ts_data *ts = container_of(work, struct nvt_ts_data, work_prox_lp.work);
@@ -2434,6 +2450,42 @@ static void nvt_ts_prox_lp_stop(struct nvt_ts_data *ts)
 {
 	cancel_delayed_work_sync(&ts->work_prox_lp);
 	ts->prox_lp_hold = false;
+
+	cancel_work_sync(&ts->work_prox_tilt);
+	ts->prox_assist_far = false;
+	if (ts->prox_tilt_armed) {
+		ts->prox_tilt_armed = false;
+		sec_prox_tilt_request(false);
+	}
+}
+
+static void nvt_ts_prox_tilt_work(struct work_struct *work)
+{
+	struct nvt_ts_data *ts = container_of(work, struct nvt_ts_data, work_prox_tilt);
+	bool released = false;
+
+	mutex_lock(&ts->lock);
+	if (ts->power_status == LP_MODE_STATUS && ts->ear_detect_mode && !ts->prox_assist_far) {
+		ts->prox_assist_far = true;
+		ts->prox_tilt_armed = false;
+		released = true;
+		input_info(true, &ts->client->dev, "%s: release near\n", __func__);
+		nvt_ts_prox_input(ts, 0);
+	}
+	mutex_unlock(&ts->lock);
+
+	if (released)
+		sec_prox_tilt_request(false);
+}
+
+static int nvt_ts_prox_tilt_cb(struct notifier_block *nb, unsigned long action, void *data)
+{
+	struct nvt_ts_data *ts = container_of(nb, struct nvt_ts_data, prox_tilt_nb);
+
+	if (ts->power_status == LP_MODE_STATUS && ts->ear_detect_mode && ts->prox_tilt_armed)
+		schedule_work(&ts->work_prox_tilt);
+
+	return NOTIFY_OK;
 }
 
 void nvt_ts_proximity_report(uint8_t *data)
@@ -2460,6 +2512,13 @@ void nvt_ts_proximity_report(uint8_t *data)
 	if (ts->prox_lp_hold && !status) {
 		input_info(true, &ts->client->dev, "%s: hold far in lp entry\n", __func__);
 		return;
+	}
+
+	if (ts->power_status == LP_MODE_STATUS) {
+		/* a tilt or double tap already released the screen, the lp codes would turn it off again */
+		if (ts->prox_assist_far)
+			return;
+		nvt_ts_prox_tilt_track(ts, status);
 	}
 
 	nvt_ts_prox_input(ts, status);
@@ -3374,6 +3433,8 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	INIT_DELAYED_WORK(&ts->work_read_info, nvt_read_info_work);
 #if PROXIMITY_FUNCTION
 	INIT_DELAYED_WORK(&ts->work_prox_lp, nvt_ts_prox_lp_work);
+	INIT_WORK(&ts->work_prox_tilt, nvt_ts_prox_tilt_work);
+	ts->prox_tilt_nb.notifier_call = nvt_ts_prox_tilt_cb;
 #endif
 	schedule_delayed_work(&ts->work_read_info, msecs_to_jiffies(100));
 
@@ -3453,6 +3514,9 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	input_info(true, &ts->client->dev, "%s: %s prox(1) & AOT\n",
 				__func__, ts->prox_in_aot ? "Support" : "Not support");
 
+#if PROXIMITY_FUNCTION
+	sec_prox_tilt_register_listener(&ts->prox_tilt_nb);
+#endif
 	nvt_irq_enable(true);
 	input_info(true, &client->dev, "%s : end\n", __func__);
 
@@ -3590,7 +3654,11 @@ static int32_t nvt_ts_remove(struct spi_device *client)
 
 	cancel_delayed_work_sync(&ts->work_read_info);
 #if PROXIMITY_FUNCTION
+	sec_prox_tilt_unregister_listener(&ts->prox_tilt_nb);
 	cancel_delayed_work_sync(&ts->work_prox_lp);
+	cancel_work_sync(&ts->work_prox_tilt);
+	if (ts->prox_tilt_armed)
+		sec_prox_tilt_request(false);
 #endif
 
 	if (ts->platdata->support_ear_detect)

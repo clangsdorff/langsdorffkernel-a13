@@ -26,6 +26,7 @@
 #include <linux/regulator/consumer.h>
 #include <linux/delay.h>
 #include "../../../sec_input/sec_input.h"
+#include <linux/sec_prox_assist.h>
 #include "nt36xxx_mem_map.h"
 #if IS_ENABLED(CONFIG_INPUT_SEC_SECURE_TOUCH)
 #include "../../../sec_input/sec_secure_touch.h"
@@ -329,6 +330,10 @@ struct nvt_ts_data {
 	bool prox_lp_hold;
 	int prox_lp_stage;
 	struct delayed_work work_prox_lp;
+	struct notifier_block prox_tilt_nb;
+	struct work_struct work_prox_tilt;
+	bool prox_tilt_armed;
+	bool prox_assist_far;
 	bool lcdoff_test;
 
 	u16 landscape_deadzone[2];
