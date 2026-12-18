@@ -43,6 +43,7 @@ shub-y += factory/proximity/proximity_tmd3725_factory.o
 
 shub-y += others/shub_motor_callback.o
 shub-y += others/shub_panel.o
+shub-y += others/shub_prox_assist.o
 shub-y += others/shub_pogo.o
 shub-y += others/shub_aois.o
 
