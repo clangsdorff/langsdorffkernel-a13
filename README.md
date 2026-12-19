@@ -16,6 +16,7 @@
 - Backported f2fs block age extent cache from Linux 6.2, less garbage collection on the eMMC.
 - zram recompression with zstd 1.5.7 and 8-page zsmalloc chains, more apps stay in memory.
 - Multi-gen LRU page cache fix, frequently read app files stay cached.
+- Backported BPF features from Linux 5.15, required by the Android 17 QPR2 network stack.
 - Official KernelSU v3.3.1 with SUSFS v2.3.0.
 - Removed firmware checks from check_connection in novatek touchscreen driver to fix 2 seconds delay for RestlessOS treble patchset based GSI's
 - Built-in hook for the `${fps_position}` bug in flagship FOD ports.
@@ -62,6 +63,8 @@
 - Base kernel: [Gabriel2392](https://github.com/Gabriel2392)
 - CPU & GPU Overclock, `${fps_position}` hook, updated sdfat driver: [Gabriel2392](https://github.com/Gabriel2392)
 - KernelSU: [tiann](https://github.com/tiann/)
+- BPF backports: Yonghong Song, Stanislav Fomichev, Xu Liu and the other Linux BPF developers, checked against the [LineageOS](https://github.com/LineageOS/android_kernel_qcom_sm8450) sm8450 series by ExtremeXT
+- uname override for bpfloader and netd: [Juhyung Park](https://github.com/arter97), [Pzqqt](https://github.com/Pzqqt)
 
 # Download
 - [GitHub Releases](https://github.com/clangsdorff/langsdorffkernel-a13/releases/latest)
