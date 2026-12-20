@@ -17,7 +17,8 @@
 - zram recompression with zstd 1.5.7 and 8-page zsmalloc chains, more apps stay in memory.
 - Multi-gen LRU page cache fix, frequently read app files stay cached.
 - Backported BPF features from Linux 5.15, required by the Android 17 QPR2 network stack.
-- Official KernelSU v3.3.1 with SUSFS v2.3.0.
+- Backported BPF atomics from Linux 5.12 and 5.18 arm64 JIT support, for the kernel wakelock duration BPF program.
+- Official KernelSU v3.3.2 with SUSFS v2.4.0.
 - Removed firmware checks from check_connection in novatek touchscreen driver to fix 2 seconds delay for RestlessOS treble patchset based GSI's
 - Built-in hook for the `${fps_position}` bug in flagship FOD ports.
 - A13 fingerprint (Egis ET528), NFC (NXP PN557) and cameras (S5KJN1, GC08A3, GC5035, GC02M1) on the A14 vendor.
