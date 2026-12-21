@@ -150,10 +150,10 @@ python3 "$AVBTOOL" add_hash_footer --image "$OUT_DTBOIMG" --partition_name dtbo 
 rm -f "$OUT_ZIP" "$OUT_TAR"
 mkdir -p "$TMPDIR/zip/META-INF/com/google/android"
 cp -f "$(pwd)/kernel_build/zip/META-INF/com/google/android/update-binary" "$TMPDIR/zip/META-INF/com/google/android/"
-cp -f "$A13DIR/update-commands" "$TMPDIR/zip/META-INF/com/google/android/update-commands"
-brotli --quality=6 -c "$OUT_BOOTIMG" > "$TMPDIR/zip/boot.br"
-brotli --quality=6 -c "$OUT_DTBOIMG" > "$TMPDIR/zip/dtbo.br"
-(cd "$TMPDIR/zip" && zip -r9 -q "$OUT_ZIP" META-INF boot.br dtbo.br)
+cp -f "$A13DIR/updater-script" "$TMPDIR/zip/META-INF/com/google/android/updater-script"
+cp -f "$OUT_BOOTIMG" "$TMPDIR/zip/boot.img"
+cp -f "$OUT_DTBOIMG" "$TMPDIR/zip/dtbo.img"
+(cd "$TMPDIR/zip" && zip -r9 -q "$OUT_ZIP" META-INF boot.img dtbo.img)
 
 (cd "$TMPDIR" && for f in boot.img dtbo.img; do lz4 -c -12 -B6 --content-size "$f" > "$f.lz4"; done \
     && tar -cf "$OUT_TAR" boot.img.lz4 dtbo.img.lz4)

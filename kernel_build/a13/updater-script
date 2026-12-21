@@ -1,0 +1,7 @@
+# ro.boot.bootloader is <model><region><version>, e.g. A135FXXSEEZB2
+assert(is_substring("A135F", getprop("ro.boot.bootloader")) || is_substring("A135M", getprop("ro.boot.bootloader")) || abort("This kernel is for SM-A135F/M only."));
+ui_print("Flashing boot");
+assert(package_extract_file("boot.img", "/dev/block/by-name/boot"));
+ui_print("Flashing dtbo");
+assert(package_extract_file("dtbo.img", "/dev/block/by-name/dtbo"));
+ui_print("Done");
