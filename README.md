@@ -69,7 +69,7 @@
 - uname override for bpfloader and netd: [Juhyung Park](https://github.com/arter97), [Pzqqt](https://github.com/Pzqqt)
 
 # Download
-- [GitHub Releases](https://github.com/clangsdorff/langsdorffkernel-a13/releases/latest)
+- [GitHub Releases](https://github.com/s5e3830-dev/langsdorffkernel-a13/releases/latest)
 - `e` / `p`: Enforcing / Permissive SELinux. `n` builds have no overclock and no root.
 - `_vendor.zip` and `_odm.img` are needed on first install, kernel updates do not need a vendor or odm flash.
 
