@@ -423,10 +423,12 @@ int enable_sensor_vdd(void)
 	shub_infof();
 
 	if (shub_data->sensor_vdd_regulator) {
-		if (regulator_is_enabled(shub_data->sensor_vdd_regulator) == 0) {
+		if (!shub_data->sensor_vdd_enabled) {
 			ret = regulator_enable(shub_data->sensor_vdd_regulator);
 			if (ret)
 				shub_err("sensor vdd regulator enable failed, ret = %d", ret);
+			else
+				shub_data->sensor_vdd_enabled = true;
 		} else {
 			shub_info("sensor vdd regulator is already enabled");
 		}
@@ -459,10 +461,12 @@ int disable_sensor_vdd(void)
 	shub_infof();
 
 	if (shub_data->sensor_vdd_regulator) {
-		if (regulator_is_enabled(shub_data->sensor_vdd_regulator)) {
+		if (shub_data->sensor_vdd_enabled) {
 			ret = regulator_disable(shub_data->sensor_vdd_regulator);
 			if (ret)
 				shub_err("sensor vdd regulator disable failed, ret = %d", ret);
+			else
+				shub_data->sensor_vdd_enabled = false;
 		} else {
 			shub_info("sensor vdd regulator is already disabled");
 		}
