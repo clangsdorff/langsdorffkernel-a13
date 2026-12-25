@@ -630,6 +630,10 @@ static int et5xx_release(struct inode *inode, struct file *filp)
 		int	dofree;
 #endif
 
+		et5xx_Interrupt_Free(etspi);
+		if (etspi->ldo_enabled)
+			et5xx_power_control(etspi, 0);
+
 		kfree(etspi->buf);
 		etspi->buf = NULL;
 
