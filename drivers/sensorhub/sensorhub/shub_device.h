@@ -93,6 +93,7 @@ struct shub_data_t {
 	struct shub_system_info system_info;
 
 	struct regulator *sensor_vdd_regulator;
+	bool sensor_vdd_enabled;
 
 	int sensor_ldo_en;
 	int prox_ldo_en;
