@@ -197,7 +197,7 @@ static void et5xx_power_set(struct et5xx_data *etspi, int status)
 	} else if (etspi->regulator_3p3 != NULL) {
 		pr_info("regulator, status %d\n", status);
 		if (status == 1) {
-			if (regulator_is_enabled(etspi->regulator_3p3) == 0) {
+			if (!etspi->ldo_enabled) {
 				rc = regulator_enable(etspi->regulator_3p3);
 				if (rc)
 					pr_err("regulator enable failed, rc=%d\n", rc);
@@ -206,7 +206,7 @@ static void et5xx_power_set(struct et5xx_data *etspi, int status)
 			} else
 				pr_info("regulator is already enabled\n");
 		} else if (status == 0) {
-			if (regulator_is_enabled(etspi->regulator_3p3)) {
+			if (etspi->ldo_enabled) {
 				rc = regulator_disable(etspi->regulator_3p3);
 				if (rc)
 					pr_err("regulator disable failed, rc=%d\n", rc);
